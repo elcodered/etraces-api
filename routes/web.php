@@ -9,6 +9,7 @@ use App\Http\Controllers\FranchiseApplicationController;
 use App\Http\Controllers\GisRouteController;
 use App\Http\Controllers\InspectionBookingController;
 use App\Http\Controllers\OperationalUnitRequestController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoutePlanningController;
 use App\Http\Controllers\SpecialPermitCompletionController;
@@ -35,6 +36,9 @@ Route::prefix('api')->group(function (): void {
     Route::middleware('auth')->group(function (): void {
         Route::get('/franchise/applications/{reference}/completion-files/{file}', [SpecialPermitCompletionController::class, 'document'])->whereNumber('file')->middleware('role:client,admin');
         Route::post('/franchise/applications/{reference}/completion-files/{type}', [SpecialPermitCompletionController::class, 'upload'])->middleware(['role:client,admin', 'throttle:20,1,permit-files:']);
+        Route::get('/account-photos/{user}/{version}', [ProfilePhotoController::class, 'show'])->middleware('role:client,admin,inspector,evaluator,pacd');
+        Route::post('/auth/profile-photo', [ProfilePhotoController::class, 'store'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-photo:']);
+        Route::delete('/auth/profile-photo', [ProfilePhotoController::class, 'destroy'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-photo:']);
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::patch('/auth/profile', [AuthController::class, 'updateProfile'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-update:']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
