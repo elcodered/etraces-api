@@ -1,0 +1,434 @@
+[
+  {
+    "code": "B1",
+    "name": "Barangay Mahay to Brgy. Leon Kilat (G. Flores Tricycle Terminal)",
+    "status": "active",
+    "authorizedUnits": 22
+  },
+  {
+    "code": "B2",
+    "name": "Barangay Sumile to Brgy. Leon Kilat (G. Flores Tricycle Terminal)",
+    "status": "active",
+    "authorizedUnits": 43
+  },
+  {
+    "code": "B3",
+    "name": "National Road Junction (crossing Nissan) to Purok-3A-3C, Brgy. Baan Km. 3 and vice versa",
+    "status": "active",
+    "authorizedUnits": 7
+  },
+  {
+    "code": "B4",
+    "name": "DISSOLVED",
+    "status": "dissolved",
+    "authorizedUnits": null
+  },
+  {
+    "code": "B5",
+    "name": "Brgy. Maguinda to G. Flores Terminal",
+    "status": "active",
+    "authorizedUnits": 73
+  },
+  {
+    "code": "B6",
+    "name": "National Road Junction to Alviola Village, Brgy. Baan Km. 3",
+    "status": "active",
+    "authorizedUnits": 5
+  },
+  {
+    "code": "B7",
+    "name": "Brgy. Ampayon to Brgy. Basag and Camayahan",
+    "status": "active",
+    "authorizedUnits": 30
+  },
+  {
+    "code": "B8",
+    "name": "Barangay Ampayon to Proper Non-fixed Route",
+    "status": "active",
+    "authorizedUnits": 82
+  },
+  {
+    "code": "B9",
+    "name": "National Road Junction to Barangay Bugsukan",
+    "status": "active",
+    "authorizedUnits": 8
+  },
+  {
+    "code": "B10",
+    "name": "Crossing Antongalon to Sitio Tagulahi",
+    "status": "active",
+    "authorizedUnits": 7
+  },
+  {
+    "code": "B11",
+    "name": "Brgy. De Oro to Brgy. Ampayon and vice versa",
+    "status": "active",
+    "authorizedUnits": 30
+  },
+  {
+    "code": "G1",
+    "name": "Barangay Mahogany & Barangay Riverside to G. Flores Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 41
+  },
+  {
+    "code": "G2",
+    "name": "Barangay Maug to G. Flores Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 22
+  },
+  {
+    "code": "G3",
+    "name": "Barangay Banza and Bobon Proper to G. Flores Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 40
+  },
+  {
+    "code": "G4",
+    "name": "Barangay Bobon to G. Flores Tricycle Terminal via Tumampi",
+    "status": "active",
+    "authorizedUnits": 17
+  },
+  {
+    "code": "G5",
+    "name": "National Road Junction to Baragay Km. 3, Cabcabon, and Bobon",
+    "status": "active",
+    "authorizedUnits": 11
+  },
+  {
+    "code": "G6",
+    "name": "National Road Junction to Butuan Medical Center",
+    "status": "active",
+    "authorizedUnits": 8
+  },
+  {
+    "code": "G7",
+    "name": "National Road Junction to Regional Government Center and Philippine Science High School",
+    "status": "active",
+    "authorizedUnits": 12
+  },
+  {
+    "code": "G8",
+    "name": "National Road Junction (Crossing Lumina Homes/Crossing Taguibo) to Lumina Homes, BCSAT, and Butuan City New Villages",
+    "status": "active",
+    "authorizedUnits": 5
+  },
+  {
+    "code": "G9",
+    "name": "National Road Junction to Barangay Taguibo, Pianing and Anticala",
+    "status": "active",
+    "authorizedUnits": 40
+  },
+  {
+    "code": "G10",
+    "name": "National Road Junction to Barangay Baobaoan",
+    "status": "active",
+    "authorizedUnits": 5
+  },
+  {
+    "code": "G11",
+    "name": "Crossing Taguibo to Barangay Bobon Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 11
+  },
+  {
+    "code": "G12",
+    "name": "Barangay Mahogany & Baan Riverside to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 41
+  },
+  {
+    "code": "R1",
+    "name": "National Road Junction (crossing NIA Road and crossing Barangay Bancasi relocation area) to Barangay Pinamanculan",
+    "status": "active",
+    "authorizedUnits": 11
+  },
+  {
+    "code": "R2",
+    "name": "Barangay Libertad Tricycle Terminal 1, Emily Phase II, Bliss, Paradise Village to FSUU Morelos Campus",
+    "status": "active",
+    "authorizedUnits": 30
+  },
+  {
+    "code": "R3",
+    "name": "Emenville Subdivision, Barangay Ambago to Barangay Libertad Tricycle Terminal 3",
+    "status": "active",
+    "authorizedUnits": 15
+  },
+  {
+    "code": "R4",
+    "name": "Emenville Subdivision, Barangay Ambago, Rotunda City Hall to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 25
+  },
+  {
+    "code": "R5",
+    "name": "FSUU Morelos Campus and Emily Homes (Phase 1) to Brgy. Libertad Tricycle Terminal 2",
+    "status": "active",
+    "authorizedUnits": 24
+  },
+  {
+    "code": "R6",
+    "name": "Purok 8, Ambago Elementary School, Barangay Ambago to Barangay Libertad Tricycle Terminal 3",
+    "status": "active",
+    "authorizedUnits": 29
+  },
+  {
+    "code": "R7",
+    "name": "Barangay Libertad Tricycle Terminal 4 to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 47
+  },
+  {
+    "code": "R8",
+    "name": "National Road Junction to RAM City Homes, Casa Rivera, North Town II, and Employees Village, Barangay Libertad",
+    "status": "active",
+    "authorizedUnits": 5
+  },
+  {
+    "code": "R9",
+    "name": "DISSOLVED",
+    "status": "dissolved",
+    "authorizedUnits": null
+  },
+  {
+    "code": "R10",
+    "name": "DISSOLVED",
+    "status": "dissolved",
+    "authorizedUnits": null
+  },
+  {
+    "code": "R11",
+    "name": "Purok 4, Barangay Ambago to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 25
+  },
+  {
+    "code": "R12",
+    "name": "Barangay Masao Terminal to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 20
+  },
+  {
+    "code": "R13",
+    "name": "Barangay Masao to Barangay Libertad Tricycle Terminal 3",
+    "status": "active",
+    "authorizedUnits": 18
+  },
+  {
+    "code": "R14",
+    "name": "DISSOLVED BUT WILL CATER THE LAST FRANCHISE APPLICATION",
+    "status": "dissolved",
+    "authorizedUnits": null
+  },
+  {
+    "code": "R15",
+    "name": "Purok 8A, Christ the King, Lucky Village & Ram Ariola Village to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 28
+  },
+  {
+    "code": "R16",
+    "name": "Butuan Resettlement Project I to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 25
+  },
+  {
+    "code": "R17",
+    "name": "Crossing Silangan to Agusan del Norte Provincial Capitol",
+    "status": "active",
+    "authorizedUnits": 16
+  },
+  {
+    "code": "R18",
+    "name": "Butuan Resettlement Project II to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 24
+  },
+  {
+    "code": "R19",
+    "name": "DISSOLVED BUT WILL CATER THE LAST FRANCHISE APPLICATION",
+    "status": "dissolved",
+    "authorizedUnits": null
+  },
+  {
+    "code": "R20",
+    "name": "Barangay Babag to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 11
+  },
+  {
+    "code": "R21",
+    "name": "Barangay Pagatpatan to LangihanTricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 36
+  },
+  {
+    "code": "R22",
+    "name": "Barangay Pagatpatan to G. Flores Tricycle",
+    "status": "active",
+    "authorizedUnits": 66
+  },
+  {
+    "code": "R23",
+    "name": "Barangay Doongan Intersection to Robinsons Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 10
+  },
+  {
+    "code": "R24",
+    "name": "Downtown Non-Fixed Route",
+    "status": "active",
+    "authorizedUnits": 264
+  },
+  {
+    "code": "R25",
+    "name": "Barangay Babag Terminal to G. Flores Tricycle Terminal via Port Poyohon",
+    "status": "active",
+    "authorizedUnits": 23
+  },
+  {
+    "code": "R26",
+    "name": "Brgy. Babag Terminal to BCSAT to Doongan Petron Terminal",
+    "status": "active",
+    "authorizedUnits": 12
+  },
+  {
+    "code": "R27",
+    "name": "Lucky Village to PECIT",
+    "status": "active",
+    "authorizedUnits": 10
+  },
+  {
+    "code": "Y1",
+    "name": "National Road Junction to Barangay Dumalagan",
+    "status": "active",
+    "authorizedUnits": 5
+  },
+  {
+    "code": "Y2",
+    "name": "National Road Junction to Uraya Memoral Garden, Barangay Bancasi",
+    "status": "active",
+    "authorizedUnits": 7
+  },
+  {
+    "code": "Y3",
+    "name": "National Road Junction (Crossing Petron) to Purok-7, Barangay Libertad",
+    "status": "active",
+    "authorizedUnits": 15
+  },
+  {
+    "code": "Y4",
+    "name": "National Road Junction to Ideal Homes, Barangay Libertad",
+    "status": "active",
+    "authorizedUnits": 8
+  },
+  {
+    "code": "Y5",
+    "name": "National Road Junction to Malalag, Barangay Libertad",
+    "status": "active",
+    "authorizedUnits": 9
+  },
+  {
+    "code": "Y6",
+    "name": "Barangay Nongnong Tricycle Terminal to Brgy. San Vicente Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 31
+  },
+  {
+    "code": "Y7",
+    "name": "Barangay Kinamlutan Tricycle Terminal to Sports Complex Pick and Drop to Robinsons Mall Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 19
+  },
+  {
+    "code": "Y8",
+    "name": "Robinsons Mall Terminal to Hidalgo Village, Fernandez Homesite, and Arujville Subdivision",
+    "status": "active",
+    "authorizedUnits": 14
+  },
+  {
+    "code": "Y9",
+    "name": "Robinsons Tricycle Terminal to Langihan Tricycle Terminal via Ochoa Avenue",
+    "status": "active",
+    "authorizedUnits": 29
+  },
+  {
+    "code": "Y10",
+    "name": "Robinsons Tricycle Terminal to Princess 4, Villa Kananga",
+    "status": "active",
+    "authorizedUnits": 22
+  },
+  {
+    "code": "Y11",
+    "name": "National Road Junction to Barangay Bayanihan",
+    "status": "active",
+    "authorizedUnits": 10
+  },
+  {
+    "code": "Y12",
+    "name": "SM Tricycle Terminal to G. Florse Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 25
+  },
+  {
+    "code": "Y13",
+    "name": "Princess Homes 4, Villa Kanangga to SM Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 23
+  },
+  {
+    "code": "Y14",
+    "name": "Monte Vista Subdivision, Brgy. Villa Kananga to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 23
+  },
+  {
+    "code": "Y15",
+    "name": "Princess Homes 4, Barangay Villa Kananga to G. Flores Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 23
+  },
+  {
+    "code": "Y16",
+    "name": "Barangay J.P. Rizal to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 23
+  },
+  {
+    "code": "Y17",
+    "name": "Barangay San Vicente to G. Flores Tricycle Terminal via South Montilla Boulevard",
+    "status": "active",
+    "authorizedUnits": 88
+  },
+  {
+    "code": "Y18",
+    "name": "Barangay San Vicente Terminal to G. Flores Tricycle Terminal via Maon Road",
+    "status": "active",
+    "authorizedUnits": 95
+  },
+  {
+    "code": "Y19",
+    "name": "Barangay Dankias to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 92
+  },
+  {
+    "code": "Y21",
+    "name": "Barangay San Vicente to Langihan Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 31
+  },
+  {
+    "code": "Y22",
+    "name": "Barangay Maon to Barangay Limaha via SM City Butuan Tricycle Terminal and City Hall",
+    "status": "active",
+    "authorizedUnits": 20
+  },
+  {
+    "code": "Y23",
+    "name": "Barangay Libertad Sitio Damayan to Gaisano Tricycle Terminal",
+    "status": "active",
+    "authorizedUnits": 20
+  }
+]

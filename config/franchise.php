@@ -1,0 +1,42 @@
+<?php
+
+return [
+    'processing_stages' => [
+        'submitted' => 'Submitted',
+        'evaluating' => 'Under evaluation',
+        'endorsed' => 'Endorsed to Section Head and Division Head for review',
+        'preparing_authority' => 'Preparation of Provisional Authority',
+        'department_approval' => 'Approval of Department Head',
+        'complied' => 'Complied',
+    ],
+    'reference_prefixes' => [
+        'new' => 'NF',
+        'dropping_substitution' => 'DS',
+        'renewal' => 'RF',
+        'completion_nau' => 'NAU',
+        'special_permit' => 'SP',
+    ],
+    'renewal_document_keys' => ['previousFranchise', 'topMop', 'applicationFeeReceipt', 'performanceRating'],
+    'documents' => [
+        'applicationLetter' => 'Letter of Intent or Application Letter',
+        'operationalList' => 'List of operational units',
+        'servicePlan' => 'Detailed service plan',
+        'terminal' => 'Designated off-street terminal',
+        'garage' => 'Certificate of garage inspection and compliance',
+        'safetyOfficer' => 'Accredited safety officer',
+        'vehicleInspection' => 'Vehicle inspection certificate',
+        'financial' => 'Proof of financial capabilities',
+        'insurance' => 'Vehicle insurance',
+        'equipage' => 'Physical equipage — affidavit of undertaking',
+        'dep' => 'Drivers Education Program (DEP)',
+        'employment' => 'Employment records',
+        'undertaking' => 'Affidavit of undertaking for NAU',
+        'orcr' => 'OR/CR',
+        'previousFranchise' => 'Copy of previous franchise',
+        'topMop' => 'Valid TOP / MOP for tricycle operations of all units',
+        'applicationFeeReceipt' => 'Official receipt for payment of application fee',
+        'vehicleRegistration' => 'Proof of vehicle registration',
+        'performanceRating' => 'Satisfactory performance rating',
+        'approvedFranchise' => 'Annex E — Original copy of franchise ordinance',
+    ],
+];
