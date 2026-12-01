@@ -14,10 +14,10 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 
 #[Fillable(['name', 'email', 'password', 'cooperative_name', 'registration_number', 'contact_number'])]
-#[Hidden(['password', 'remember_token', 'board_resolution_path', 'representative_id_path', 'cooperative_document_path'])]
+#[Hidden(['password', 'remember_token', 'board_resolution_path', 'representative_id_path', 'cooperative_document_path', 'cooperative_account_change'])]
 class User extends Authenticatable
 {
-    protected $appends = ['access_role'];
+    protected $appends = ['access_role', 'account_change'];
 
     protected $attributes = ['role' => 'client', 'status' => 'pending'];
 
@@ -27,6 +27,22 @@ class User extends Authenticatable
     protected function accessRole(): Attribute
     {
         return Attribute::get(fn (): ?string => RoleCatalog::accessRole($this->role));
+    }
+
+    protected function accountChange(): Attribute
+    {
+        return Attribute::get(function (): ?array {
+            $change = $this->cooperative_account_change;
+            if (! $change) {
+                return null;
+            }
+            $change['documents'] = collect($change['documents'])->map(fn (array $document, string $type): array => [
+                'key' => $type, 'filename' => $document['filename'],
+                'url' => '/api/account-change-documents/'.$this->id.'/'.$change['id'].'/'.$type,
+            ])->values()->all();
+
+            return $change;
+        });
     }
 
     public function hasAccessRole(string ...$roles): bool
@@ -54,6 +70,7 @@ class User extends Authenticatable
             'reviewed_at' => 'datetime',
             'account_audit_trail' => 'array',
             'account_document_reviews' => 'array',
+            'cooperative_account_change' => 'array',
         ];
     }
 }

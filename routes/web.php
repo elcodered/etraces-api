@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminAccountController;
 use App\Http\Controllers\AdminUserRoleController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComplaintController;
+use App\Http\Controllers\CooperativeAccountChangeController;
 use App\Http\Controllers\FranchiseApplicationController;
 use App\Http\Controllers\GisRouteController;
 use App\Http\Controllers\InspectionBookingController;
@@ -37,6 +38,8 @@ Route::prefix('api')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::patch('/auth/profile', [AuthController::class, 'updateProfile'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-update:']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::get('/account-change-documents/{user}/{change}/{type}', [CooperativeAccountChangeController::class, 'document'])->middleware('role:client,admin');
+        Route::post('/client/account/change-request', [CooperativeAccountChangeController::class, 'store'])->middleware(['role:client', 'throttle:10,1,account-change:']);
         Route::get('/client/account', [AuthController::class, 'me'])->middleware('role:client');
         Route::middleware('role:client')->group(function (): void {
             Route::get('/inspection/availability', [InspectionBookingController::class, 'availability']);
@@ -106,6 +109,7 @@ Route::prefix('api')->group(function (): void {
             Route::get('/gis/maps/{map}/revisions/{revision}', [GisRouteController::class, 'revision']);
             Route::get('/gis/maps/{map}/revisions/{revision}/preview', [GisRouteController::class, 'preview']);
             Route::get('/gis/maps/{map}/revisions/{revision}/image', [GisRouteController::class, 'image']);
+            Route::patch('/accounts/{user}/change-request', [CooperativeAccountChangeController::class, 'review'])->middleware('throttle:30,1,account-change-review:');
             Route::get('/accounts', [AdminAccountController::class, 'index']);
             Route::patch('/accounts/{user}', [AdminAccountController::class, 'update']);
             Route::patch('/accounts/{user}/documents/{type}', [AdminAccountController::class, 'reviewDocument']);
