@@ -455,6 +455,7 @@ class FranchiseApplicationController extends Controller
             'notice' => ['required_if:status,nc', 'nullable', 'string', 'max:5000'],
         ]);
         $status = $data['status'] ?? ($data['reviewed'] ? 'reviewed' : 'pending');
+        abort_if($request->user()->hasAccessRole('evaluator') && ! in_array($status, ['reviewed', 'nc'], true), 403, 'Evaluators may only mark documents Reviewed or Needs correction.');
         abort_if($status === 'nc' && trim($data['notice'] ?? '') === '', 422, 'Explain the document issue before sending an NC notice.');
         $document = FranchiseDocument::where('uuid', $uuid)->whereNotNull('franchise_application_id')->firstOrFail();
         DB::transaction(function () use ($request, $document, $data, $status): void {

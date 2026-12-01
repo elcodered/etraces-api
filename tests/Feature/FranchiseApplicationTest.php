@@ -662,6 +662,29 @@ class FranchiseApplicationTest extends TestCase
         $this->actingAs($client)->post($path.'/units', ['mv' => 'MV-5', 'plate' => 'PLATE-5', 'orcr' => $file()], ['Accept' => 'application/json'])->assertForbidden();
     }
 
+    public function test_evaluators_can_only_mark_documents_reviewed_or_needs_correction(): void
+    {
+        Storage::fake('local');
+        $client = User::factory()->approved()->create();
+        $record = $this->actingAs($client)->postJson('/api/franchise/applications', $this->payload($client))->assertCreated()->json('application');
+        $document = FranchiseDocument::where('uuid', $record['documents'][0]['id'])->firstOrFail();
+        $path = '/api/admin/franchise-documents/'.$document->uuid;
+        $evaluator = User::factory()->approved()->create(['role' => 'evaluator']);
+        $this->actingAs($evaluator);
+        foreach ([['status' => 'pending'], ['status' => 'approved'], ['reviewed' => false]] as $payload) {
+            $this->patchJson($path, $payload)->assertForbidden();
+            $this->assertNull($document->fresh()->reviewed_at);
+        }
+        $this->patchJson($path, ['status' => 'reviewed'])->assertOk();
+        $this->assertSame('reviewed', $document->fresh()->review_status);
+        $this->assertNotNull($document->fresh()->reviewed_at);
+        $this->patchJson($path, ['status' => 'nc'])->assertUnprocessable();
+        $this->patchJson($path, ['status' => 'nc', 'notice' => 'Upload a clearer copy.'])->assertOk();
+        $this->assertSame('nc', $document->fresh()->review_status);
+        $this->assertSame('Upload a clearer copy.', $document->fresh()->notice);
+        $this->assertNull($document->fresh()->reviewed_at);
+    }
+
     public function test_evaluator_can_evaluate_and_endorse_new_franchises_but_cannot_act_beyond_endorsement(): void
     {
         Storage::fake('local');

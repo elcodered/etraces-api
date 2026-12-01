@@ -10,6 +10,7 @@ use App\Http\Controllers\FranchiseApplicationController;
 use App\Http\Controllers\GisRouteController;
 use App\Http\Controllers\InspectionBookingController;
 use App\Http\Controllers\OperationalUnitRequestController;
+use App\Http\Controllers\PaymentOrderController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoutePlanningController;
@@ -40,6 +41,17 @@ Route::prefix('api')->group(function (): void {
         Route::get('/account-photos/{user}/{version}', [ProfilePhotoController::class, 'show'])->middleware('role:client,admin,inspector,evaluator,pacd');
         Route::post('/auth/profile-photo', [ProfilePhotoController::class, 'store'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-photo:']);
         Route::delete('/auth/profile-photo', [ProfilePhotoController::class, 'destroy'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-photo:']);
+        Route::middleware('role:client,admin,evaluator')->prefix('payment-orders')->group(function (): void {
+            Route::get('/options', [PaymentOrderController::class, 'options']);
+            Route::get('/', [PaymentOrderController::class, 'index']);
+            Route::post('/', [PaymentOrderController::class, 'store'])->middleware('throttle:10,1,payment-order-request:');
+            Route::get('/{order:reference}', [PaymentOrderController::class, 'show']);
+            Route::patch('/{order:reference}', [PaymentOrderController::class, 'update'])->middleware('throttle:30,1,payment-order-review:');
+            Route::post('/{order:reference}/documents', [PaymentOrderController::class, 'documents'])->middleware('throttle:20,1,payment-order-documents:');
+            Route::post('/{order:reference}/receipt', [PaymentOrderController::class, 'receipt'])->middleware('throttle:20,1,payment-order-receipts:');
+            Route::get('/{order:reference}/documents/{file}', [PaymentOrderController::class, 'document']);
+            Route::get('/{order:reference}/print', [PaymentOrderController::class, 'print']);
+        });
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::patch('/auth/profile', [AuthController::class, 'updateProfile'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-update:']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);

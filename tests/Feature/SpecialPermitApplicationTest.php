@@ -341,7 +341,7 @@ class SpecialPermitApplicationTest extends TestCase
         $evaluator = User::factory()->approved()->create(['role' => 'evaluator']);
         $this->actingAs($evaluator);
         foreach ($record['documents'] as $document) {
-            $this->patchJson('/api/admin/franchise-documents/'.$document['id'], ['status' => 'approved'])->assertOk();
+            $this->patchJson('/api/admin/franchise-documents/'.$document['id'], ['status' => 'reviewed'])->assertOk();
         }
         foreach (['evaluating', 'endorsed'] as $stage) {
             $this->patchJson('/api/admin/applications/'.$record['id'].'/processing-stage', ['processing_stage' => $stage])->assertOk();
