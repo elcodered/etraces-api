@@ -46,7 +46,8 @@ class SpecialPermitCompletionTest extends TestCase
         $upload = '/api/franchise/applications/'.$application->reference.'/completion-files/';
         $stage = '/api/admin/applications/'.$application->id.'/processing-stage';
         $this->actingAs($admin)->patchJson($stage, ['processing_stage' => 'verified'])->assertUnprocessable();
-        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'approved'])->assertUnprocessable();
+        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'approved'])->assertForbidden();
+        $this->recordDepartmentApproval($application)->assertOk();
         $receipt = $this->actingAs($client)->post($upload.'receipt', ['file' => $this->pdf()], ['Accept' => 'application/json'])->assertCreated();
         $this->assertStringNotContainsString('special-permit-completion/', $receipt->getContent());
         $receiptUrl = $receipt->json('application.completion.receipt.url');
@@ -66,7 +67,7 @@ class SpecialPermitCompletionTest extends TestCase
         $this->getJson('/api/franchise/applications/'.$application->reference)->assertOk()->assertJsonPath('application.completion.message', config('special_permit.completion_message'));
         $this->assertDatabaseCount('special_permit_completion_files', 2);
         $this->actingAs($admin)->patchJson($stage, ['processing_stage' => 'completed'])->assertOk();
-        $this->assertDatabaseCount('franchise_events', 4);
+        $this->assertDatabaseCount('franchise_events', 7);
     }
 
     public function test_completion_files_are_private_and_evaluators_cannot_verify_or_issue_permits(): void

@@ -6,6 +6,7 @@ use App\Http\Resources\FranchiseApplicationResource;
 use App\Models\FranchiseApplication;
 use App\Models\FranchiseDocument;
 use App\Models\User;
+use App\Services\ApplicationReviewWorkflow;
 use Illuminate\Http\File;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -460,6 +461,7 @@ class FranchiseApplicationController extends Controller
             $application = FranchiseApplication::whereKey($document->franchise_application_id)->lockForUpdate()->firstOrFail();
             $this->assertEvaluationAllowed($request->user(), $application);
             abort_if($application->status === 'approved', 422, 'Reopen the application review before changing document checks.');
+            ApplicationReviewWorkflow::assertCanEdit($application);
             $document->refresh();
             $document->audit_trail = $document->auditTrail();
             $document->review_status = $status;
@@ -513,7 +515,7 @@ class FranchiseApplicationController extends Controller
             $document->reviewed_by = null;
             $document->audit_trail = [...$document->audit_trail, $document->auditEntry('resubmitted', $request->user(), ['notice' => $document->notice, 'explanation' => $document->client_response, 'replacement' => ! empty($data['upload'])])];
             $document->save();
-            if ($application->status === 'revision' && ! $application->documents()->where('review_status', 'nc')->exists()) {
+            if ($application->status === 'revision' && ($application->review_workflow['correction']['status'] ?? null) !== 'with_cooperative' && ! $application->documents()->where('review_status', 'nc')->exists()) {
                 $application->status = 'in_review';
                 $application->save();
             }
@@ -533,6 +535,7 @@ class FranchiseApplicationController extends Controller
         DB::transaction(function () use ($request, $application, $data, $stages, $labels): void {
             $record = FranchiseApplication::whereKey($application->id)->lockForUpdate()->firstOrFail();
             $this->assertEvaluationAllowed($request->user(), $record);
+            ApplicationReviewWorkflow::assertCanProgress($record, $data['processing_stage']);
             abort_if($request->user()->hasAccessRole('evaluator') && ! in_array($data['processing_stage'], ['evaluating', 'endorsed'], true), 403, 'Evaluators may advance an application only through endorsement.');
             abort_if(in_array($record->status, ['revision', 'rejected'], true), 422, 'Resume the application review before advancing its processing stage.');
             $current = array_search($record->processing_stage, $stages, true);
@@ -548,6 +551,12 @@ class FranchiseApplicationController extends Controller
                 $type = $data['processing_stage'] === 'verified' ? 'receipt' : 'permit';
                 $file = DB::table('special_permit_completion_files')->where('franchise_application_id', $record->id)->where('type', $type)->latest('id')->first();
                 abort_unless($file && Storage::disk('local')->exists($file->path), 422, $type === 'receipt' ? 'The applicant must upload the Fare Matrix payment receipt before verification.' : 'Upload the issued Special Permit PDF before marking the application completed.');
+            }
+            if ($data['processing_stage'] === 'endorsed' && ($record->review_workflow['correction']['status'] ?? null) === 'with_evaluator') {
+                $workflow = $record->review_workflow;
+                $workflow['correction']['status'] = 'evaluated';
+                $workflow['version']++;
+                $record->review_workflow = $workflow;
             }
             $record->processing_stage = $data['processing_stage'];
             $record->processing_updated_at = now();
@@ -575,8 +584,9 @@ class FranchiseApplicationController extends Controller
         if ($user->hasAccessRole('admin')) {
             return;
         }
-        abort_unless($user->hasAccessRole('evaluator') && in_array($application->application_type, ['new', 'special_permit'], true), 403);
-        abort_unless(in_array($application->processing_stage, ['submitted', 'evaluating'], true)
+        $correctionEvaluation = ($application->review_workflow['correction']['status'] ?? null) === 'with_evaluator';
+        abort_unless($user->hasAccessRole('evaluator') && (in_array($application->application_type, ['new', 'special_permit'], true) || $correctionEvaluation), 403);
+        abort_unless((in_array($application->processing_stage, ['submitted', 'evaluating'], true) || $correctionEvaluation)
             && ! in_array($application->status, ['approved', 'rejected'], true), 403, 'Evaluation is read-only after endorsement.');
     }
 
@@ -606,6 +616,7 @@ class FranchiseApplicationController extends Controller
         try {
             DB::transaction(function () use ($request, $application, $data, &$path): void {
                 $record = FranchiseApplication::whereKey($application->id)->lockForUpdate()->firstOrFail();
+                ApplicationReviewWorkflow::assertCanEdit($record);
                 abort_unless(in_array($record->application_type, ['new', 'renewal'], true), 422, 'Units can be added to new or renewal franchise applications only.');
                 abort_if(in_array($record->status, ['approved', 'rejected'], true), 422, 'Reopen the application review before adding a unit.');
                 $limit = DB::table('franchise_routes')->where('code', $record->route_code)->value('authorized_units');
@@ -644,22 +655,16 @@ class FranchiseApplicationController extends Controller
             abort_if($request->user()->hasAccessRole('evaluator') && ! in_array($data['status'], ['in_review', 'revision'], true), 403, 'Evaluators can evaluate and request corrections, but cannot approve or reject applications.');
             if ($data['status'] === 'approved') {
                 $this->assertDocumentsReady($application);
-                if ($application->application_type === 'special_permit') {
-                    abort_unless($application->processing_stage === 'completed', 422, 'Complete receipt verification and Special Permit issuance before approval.');
-                }
             }
+            abort_if(in_array($data['status'], ['approved', 'rejected'], true), 403, 'Record a Department Head final decision in Application review.');
+            ApplicationReviewWorkflow::assertCanEdit($application);
             if (in_array($application->application_type, ['new', 'special_permit'], true) && $data['status'] === 'in_review' && in_array($application->processing_stage, ['submitted', 'complied', 'completed'], true)) {
                 $application->processing_stage = 'evaluating';
                 $application->evaluator_id = $request->user()->id;
                 $application->processing_updated_at = now();
                 $application->events()->create(['actor_id' => $request->user()->id, 'processing_stage' => 'evaluating', 'action' => 'Under evaluation']);
             }
-            if ($application->application_type === 'new' && $data['status'] === 'approved') {
-                $application->processing_stage = 'complied';
-                $application->processing_updated_at = now();
-                $application->events()->create(['actor_id' => $request->user()->id, 'processing_stage' => 'complied', 'action' => 'Complied']);
-            }
-            $application->completed_at = $data['status'] === 'approved' ? ($application->status === 'approved' ? $application->completed_at : now()) : null;
+            $application->completed_at = null;
             $application->status = $data['status'];
             $application->review_notes = $data['review_notes'] ?? null;
             $application->reviewed_by = $request->user()->id;

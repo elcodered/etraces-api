@@ -17,12 +17,17 @@ use Illuminate\Support\Str;
 #[Hidden(['password', 'remember_token', 'board_resolution_path', 'representative_id_path', 'cooperative_document_path', 'cooperative_account_change', 'profile_photo_path'])]
 class User extends Authenticatable
 {
-    protected $appends = ['access_role', 'account_change', 'profile_photo_url'];
+    protected $appends = ['access_role', 'account_change', 'profile_photo_url', 'review_role'];
 
     protected $attributes = ['role' => 'client', 'status' => 'pending'];
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    protected function reviewRole(): Attribute
+    {
+        return Attribute::get(fn (): ?string => RoleCatalog::reviewRole($this->role));
+    }
 
     protected function accessRole(): Attribute
     {

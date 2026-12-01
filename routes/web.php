@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminAccountController;
 use App\Http\Controllers\AdminUserRoleController;
+use App\Http\Controllers\ApplicationReviewController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\CooperativeAccountChangeController;
@@ -46,6 +47,7 @@ Route::prefix('api')->group(function (): void {
         Route::post('/client/account/change-request', [CooperativeAccountChangeController::class, 'store'])->middleware(['role:client', 'throttle:10,1,account-change:']);
         Route::get('/client/account', [AuthController::class, 'me'])->middleware('role:client');
         Route::middleware('role:client')->group(function (): void {
+            Route::post('/franchise/applications/{application:reference}/compliance', [ApplicationReviewController::class, 'comply'])->middleware('throttle:20,1,application-compliance:');
             Route::get('/inspection/availability', [InspectionBookingController::class, 'availability']);
             Route::get('/inspection/options', [InspectionBookingController::class, 'options']);
             Route::post('/inspection/bookings/{reference}/reinspection', [InspectionBookingController::class, 'reinspection'])->middleware('throttle:15,1,inspection-reinspection:');
@@ -127,6 +129,7 @@ Route::prefix('api')->group(function (): void {
             Route::post('/transport-routes/{code}/units/{unit}/requests', [OperationalUnitRequestController::class, 'store'])->whereNumber('unit')->middleware('throttle:30,1,unit-request-create:');
             Route::get('/transport-routes/{code}/units', [FranchiseApplicationController::class, 'existingRouteUnits']);
             Route::post('/transport-routes/{code}/units', [FranchiseApplicationController::class, 'saveExistingRouteUnit'])->middleware('throttle:60,1');
+            Route::patch('/applications/{application}/review-workflow', [ApplicationReviewController::class, 'update'])->middleware('throttle:30,1,application-review:');
             Route::patch('/applications/{application}/processing-stage', [FranchiseApplicationController::class, 'updateProcessingStage'])->middleware('throttle:60,1,permit-processing:');
             Route::patch('/applications/{application}', [FranchiseApplicationController::class, 'update']);
             Route::patch('/franchise-documents/{uuid}', [FranchiseApplicationController::class, 'reviewDocument']);
