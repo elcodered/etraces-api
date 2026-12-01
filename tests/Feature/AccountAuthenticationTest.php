@@ -32,6 +32,10 @@ class AccountAuthenticationTest extends TestCase
         $this->assertTrue(Hash::check('Client-pass-123', $user->password));
         Storage::disk('local')->assertExists([$user->board_resolution_path, $user->representative_id_path, $user->cooperative_document_path]);
         $this->assertGuest();
+        $this->assertSame('registered', $user->account_audit_trail[0]['action']);
+        $this->assertSame($user->id, $user->account_audit_trail[0]['actor_id']);
+        $this->assertNull($user->account_audit_trail[0]['previous_status']);
+        $this->assertSame('pending', $user->account_audit_trail[0]['new_status']);
         $this->assertDatabaseHas('users', ['id' => $user->id, 'cooperative_name' => 'Test Cooperative']);
     }
 
@@ -189,7 +193,7 @@ class AccountAuthenticationTest extends TestCase
         $this->getJson('/api/admin/accounts')->assertOk()->assertJsonPath('users.0.documents.0.key', 'board_resolution')
             ->assertJsonPath('users.0.documents.0.available', true)->assertJsonMissingPath('users.0.board_resolution_path');
         $this->getJson($path)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertHeader('Content-Disposition', 'inline; filename=board_resolution.pdf');
-        $this->patchJson('/api/admin/accounts/'.$client->id, ['status' => 'approved'])->assertOk()->assertJsonMissingPath('user.board_resolution_path');
+        $this->patchJson('/api/admin/accounts/'.$client->id, ['status' => 'approved', 'review_notes' => 'Verified all registration documents.'])->assertOk()->assertJsonMissingPath('user.board_resolution_path');
     }
 
     public function test_registration_rejects_invalid_or_oversized_board_resolutions(): void

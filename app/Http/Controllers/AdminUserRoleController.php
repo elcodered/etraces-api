@@ -111,7 +111,10 @@ class AdminUserRoleController extends Controller
             $wasClient = $target->hasAccessRole('client');
             $target->role = $data['role'];
             if ($target->hasAccessRole('client') && ! $wasClient) {
+                $previousStatus = $target->status;
                 $target->status = 'pending';
+                $target->account_document_reviews = null;
+                $target->recordAccountEvent('reopened', $actor, $previousStatus, 'Role changed to client; cooperative verification is required.');
                 $target->reviewed_by = null;
                 $target->reviewed_at = null;
                 $target->review_notes = null;

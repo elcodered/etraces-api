@@ -35,7 +35,7 @@ class AuthController extends Controller
             throw ValidationException::withMessages([$request->filled('login') ? 'login' : 'email' => ['The username, email, or password is incorrect.']]);
         }
         if ($user->status !== 'approved') {
-            return response()->json(['message' => 'Your account is awaiting administrator approval or requires review. Please contact CTTMD.'], 403);
+            return response()->json(['message' => 'Your account is awaiting administrator approval or requires review. Please check the requirements below.', 'account_review' => $user->hasAccessRole('client') ? $this->accountReview($user) : null], 403);
         }
         Auth::login($user);
         $request->session()->regenerate();
@@ -110,6 +110,7 @@ class AuthController extends Controller
                 }
                 $user->role = 'client';
                 $user->status = 'pending';
+                $user->recordAccountEvent('registered', $user, null, 'Registration and verification documents submitted.');
                 $user->save();
             });
         } catch (Throwable $exception) {
@@ -118,6 +119,62 @@ class AuthController extends Controller
         }
 
         return response()->json(['message' => 'Registration submitted. Your account must be approved by an administrator before you can sign in.'], 201);
+    }
+
+    private function accountReview(User $user): array
+    {
+        return $user->only(['status', 'review_notes', 'account_audit_trail']);
+    }
+
+    public function replaceRegistrationDocuments(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string'],
+            'reason' => ['required', 'string', 'max:5000'],
+            'board_resolution' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'representative_id' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'cooperative_document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        ]);
+        $login = strtolower(trim($data['login']));
+        $paths = [];
+        try {
+            $user = DB::transaction(function () use ($request, $data, $login, &$paths): User {
+                $user = User::where(str_contains($login, '@') ? 'email' : 'username', $login)->lockForUpdate()->first();
+                if (! $user || ! Hash::check($data['password'], $user->password)) {
+                    throw ValidationException::withMessages(['login' => 'The username, email, or password is incorrect.']);
+                }
+                abort_unless($user->hasAccessRole('client') && $user->status === 'revision', 403, 'Documents can be replaced when corrections are requested.');
+                $previous = $user->status;
+                $user->status = 'pending';
+                foreach (['board_resolution', 'representative_id', 'cooperative_document'] as $type) {
+                    if (! $request->hasFile($type)) {
+                        continue;
+                    }
+                    $path = $request->file($type)->store('account-verifications/'.$user->id, 'local');
+                    if (! $path) {
+                        throw new \RuntimeException('Unable to store verification document.');
+                    }
+                    $paths[] = $path;
+                    $user->{$type.'_path'} = $path;
+                    $reviews = $user->account_document_reviews ?? [];
+                    $reviews[$type] = false;
+                    $user->account_document_reviews = $reviews;
+                    $user->recordAccountEvent('document_replaced', $user, $previous, $data['reason'], ['document' => $type, 'filename' => $request->file($type)->getClientOriginalName()]);
+                    $previous = 'pending';
+                }
+                if ($paths === []) {
+                    throw ValidationException::withMessages(['documents' => 'Select at least one replacement document.']);
+                }
+                $user->save();
+
+                return $user;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($paths);
+            throw $exception;
+        }
+
+        return response()->json(['message' => 'Replacement documents submitted for review.', 'account_review' => $this->accountReview($user)]);
     }
 
     public function me(Request $request): JsonResponse

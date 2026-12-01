@@ -29,6 +29,7 @@ Route::prefix('api')->group(function (): void {
     Route::get('/public/transport-routes', [FranchiseApplicationController::class, 'publicTransportRoutes']);
     Route::get('/auth/csrf', [AuthController::class, 'csrf']);
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+    Route::post('/auth/registration/documents', [AuthController::class, 'replaceRegistrationDocuments'])->middleware('throttle:6,1');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:3,1');
     Route::middleware('auth')->group(function (): void {
         Route::get('/franchise/applications/{reference}/completion-files/{file}', [SpecialPermitCompletionController::class, 'document'])->whereNumber('file')->middleware('role:client,admin');
@@ -107,6 +108,7 @@ Route::prefix('api')->group(function (): void {
             Route::get('/gis/maps/{map}/revisions/{revision}/image', [GisRouteController::class, 'image']);
             Route::get('/accounts', [AdminAccountController::class, 'index']);
             Route::patch('/accounts/{user}', [AdminAccountController::class, 'update']);
+            Route::patch('/accounts/{user}/documents/{type}', [AdminAccountController::class, 'reviewDocument']);
             Route::get('/accounts/{user}/documents/{type}', [AdminAccountController::class, 'document']);
         });
         Route::middleware('role:admin,inspector')->prefix('admin')->group(function (): void {

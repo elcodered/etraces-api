@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'email', 'password', 'cooperative_name', 'registration_number', 'contact_number'])]
 #[Hidden(['password', 'remember_token', 'board_resolution_path', 'representative_id_path', 'cooperative_document_path'])]
@@ -33,6 +34,16 @@ class User extends Authenticatable
         return in_array($this->access_role, $roles, true);
     }
 
+    public function recordAccountEvent(string $action, User $actor, ?string $previousStatus, string $reason, array $details = []): void
+    {
+        $this->account_audit_trail = [...($this->account_audit_trail ?? []), [
+            'id' => (string) Str::uuid(),
+            'action' => $action, 'actor_id' => $actor->id, 'actor' => $actor->name,
+            'at' => now()->toIso8601String(), 'previous_status' => $previousStatus,
+            'new_status' => $this->status, 'reason' => $reason, ...$details,
+        ]];
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -41,6 +52,8 @@ class User extends Authenticatable
             'gis_permissions' => 'array',
             'password' => 'hashed',
             'reviewed_at' => 'datetime',
+            'account_audit_trail' => 'array',
+            'account_document_reviews' => 'array',
         ];
     }
 }
