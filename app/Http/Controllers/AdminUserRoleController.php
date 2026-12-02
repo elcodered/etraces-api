@@ -50,7 +50,7 @@ class AdminUserRoleController extends Controller
         $request->merge(['label' => trim((string) $request->input('label'))]);
         $data = $request->validate([
             'label' => ['required', 'string', 'max:80', 'unique:user_roles,label', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (in_array(strtolower($value), array_map('strtolower', array_column(RoleCatalog::PROFILES, 'label')), true)
+                if (strtolower($value) === 'administrator' || in_array(strtolower($value), array_map('strtolower', array_column(RoleCatalog::PROFILES, 'label')), true)
                     || in_array(strtolower($value), array_column(RoleCatalog::PROFILES, 'value'), true)) {
                     $fail('This name is reserved for a built-in role.');
                 }

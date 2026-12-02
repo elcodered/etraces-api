@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\FranchiseDocument;
+use App\Services\ApplicationReviewWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,7 @@ class FranchiseApplicationResource extends JsonResource
                 'dropping_substitution' => 'Dropping and Substitution', 'renewal' => 'Renewal of Franchise', 'special_permit' => 'Special Permit', default => 'New Franchise'
             }, 'application_type' => $this->application_type, 'operation' => $this->operation, 'franchise_number' => $this->franchise_number, 'reason' => $this->reason, 'status' => $this->status,
             'completion' => $completion,
+            'review_workflow' => ApplicationReviewWorkflow::state($this->resource),
             'processing' => in_array($this->application_type, ['new', 'special_permit'], true) ? [
                 'stage' => $this->processing_stage,
                 'cooperative' => $this->user?->cooperative_name,

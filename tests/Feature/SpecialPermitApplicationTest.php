@@ -274,9 +274,14 @@ class SpecialPermitApplicationTest extends TestCase
         }
         $this->completionFiles($application);
         foreach (['evaluating', 'endorsed', 'preparing_authority', 'department_approval', 'awaiting_receipt', 'verified', 'completed'] as $stage) {
+            if ($stage === 'department_approval') {
+                $this->recordDepartmentApproval($application)->assertOk();
+
+                continue;
+            }
             $this->patchJson('/api/admin/applications/'.$application->id.'/processing-stage', ['processing_stage' => $stage])->assertOk();
         }
-        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'approved'])->assertOk()->assertJsonPath('application.status', 'approved')->assertJsonPath('application.processing.stage', 'completed');
+        $this->getJson('/api/franchise/applications/'.$application->reference)->assertOk()->assertJsonPath('application.status', 'approved')->assertJsonPath('application.processing.stage', 'completed');
     }
 
     public function test_processing_steps_are_sequential_record_evaluator_and_require_documents_before_endorsement(): void
@@ -301,7 +306,7 @@ class SpecialPermitApplicationTest extends TestCase
         $this->actingAs($reviewer);
         $this->completionFiles($application);
         foreach (['endorsed', 'preparing_authority', 'department_approval', 'awaiting_receipt', 'verified', 'completed'] as $stage) {
-            $this->patchJson($path, ['processing_stage' => $stage])->assertOk()
+            ($stage === 'department_approval' ? $this->recordDepartmentApproval($application) : $this->patchJson($path, ['processing_stage' => $stage]))->assertOk()
                 ->assertJsonPath('application.processing.stage', $stage)->assertJsonPath('application.processing.evaluator.id', $evaluator->id);
         }
         $this->patchJson($path, ['processing_stage' => 'completed'])->assertOk()->assertJsonCount(8, 'application.processing.history');
@@ -336,7 +341,7 @@ class SpecialPermitApplicationTest extends TestCase
         $evaluator = User::factory()->approved()->create(['role' => 'evaluator']);
         $this->actingAs($evaluator);
         foreach ($record['documents'] as $document) {
-            $this->patchJson('/api/admin/franchise-documents/'.$document['id'], ['status' => 'approved'])->assertOk();
+            $this->patchJson('/api/admin/franchise-documents/'.$document['id'], ['status' => 'reviewed'])->assertOk();
         }
         foreach (['evaluating', 'endorsed'] as $stage) {
             $this->patchJson('/api/admin/applications/'.$record['id'].'/processing-stage', ['processing_stage' => $stage])->assertOk();
@@ -348,12 +353,12 @@ class SpecialPermitApplicationTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
         $this->completionFiles(FranchiseApplication::findOrFail($record['id']));
         foreach (['preparing_authority', 'department_approval', 'awaiting_receipt', 'verified', 'completed'] as $stage) {
-            $response = $this->patchJson('/api/admin/applications/'.$record['id'].'/processing-stage', ['processing_stage' => $stage])->assertOk();
+            $response = ($stage === 'department_approval' ? $this->recordDepartmentApproval(FranchiseApplication::findOrFail($record['id'])) : $this->patchJson('/api/admin/applications/'.$record['id'].'/processing-stage', ['processing_stage' => $stage]))->assertOk();
             if ($stage === 'preparing_authority') {
                 $response->assertJsonPath('application.events.0.action', 'Preparation of Special Permit');
             }
         }
-        $this->patchJson('/api/admin/applications/'.$record['id'], ['status' => 'approved'])->assertOk()
+        $this->getJson('/api/franchise/applications/'.$record['reference'])->assertOk()
             ->assertJsonPath('application.status', 'approved')->assertJsonPath('application.processing.evaluator.id', $evaluator->id);
     }
 }

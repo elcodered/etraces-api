@@ -14,19 +14,31 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 
 #[Fillable(['name', 'email', 'password', 'cooperative_name', 'registration_number', 'contact_number'])]
-#[Hidden(['password', 'remember_token', 'board_resolution_path', 'representative_id_path', 'cooperative_document_path', 'cooperative_account_change'])]
+#[Hidden(['password', 'remember_token', 'board_resolution_path', 'representative_id_path', 'cooperative_document_path', 'cooperative_account_change', 'profile_photo_path'])]
 class User extends Authenticatable
 {
-    protected $appends = ['access_role', 'account_change'];
+    protected $appends = ['access_role', 'account_change', 'profile_photo_url', 'review_role'];
 
     protected $attributes = ['role' => 'client', 'status' => 'pending'];
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected function reviewRole(): Attribute
+    {
+        return Attribute::get(fn (): ?string => RoleCatalog::reviewRole($this->role));
+    }
+
     protected function accessRole(): Attribute
     {
         return Attribute::get(fn (): ?string => RoleCatalog::accessRole($this->role));
+    }
+
+    protected function profilePhotoUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->profile_photo_path
+            ? '/api/account-photos/'.$this->id.'/'.substr(hash('sha256', $this->profile_photo_path), 0, 16)
+            : null);
     }
 
     protected function accountChange(): Attribute

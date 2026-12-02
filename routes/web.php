@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminAccountController;
 use App\Http\Controllers\AdminUserRoleController;
+use App\Http\Controllers\ApplicationReviewController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\CooperativeAccountChangeController;
@@ -9,6 +10,8 @@ use App\Http\Controllers\FranchiseApplicationController;
 use App\Http\Controllers\GisRouteController;
 use App\Http\Controllers\InspectionBookingController;
 use App\Http\Controllers\OperationalUnitRequestController;
+use App\Http\Controllers\PaymentOrderController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoutePlanningController;
 use App\Http\Controllers\SpecialPermitCompletionController;
@@ -35,6 +38,20 @@ Route::prefix('api')->group(function (): void {
     Route::middleware('auth')->group(function (): void {
         Route::get('/franchise/applications/{reference}/completion-files/{file}', [SpecialPermitCompletionController::class, 'document'])->whereNumber('file')->middleware('role:client,admin');
         Route::post('/franchise/applications/{reference}/completion-files/{type}', [SpecialPermitCompletionController::class, 'upload'])->middleware(['role:client,admin', 'throttle:20,1,permit-files:']);
+        Route::get('/account-photos/{user}/{version}', [ProfilePhotoController::class, 'show'])->middleware('role:client,admin,inspector,evaluator,pacd');
+        Route::post('/auth/profile-photo', [ProfilePhotoController::class, 'store'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-photo:']);
+        Route::delete('/auth/profile-photo', [ProfilePhotoController::class, 'destroy'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-photo:']);
+        Route::middleware('role:client,admin,evaluator')->prefix('payment-orders')->group(function (): void {
+            Route::get('/options', [PaymentOrderController::class, 'options']);
+            Route::get('/', [PaymentOrderController::class, 'index']);
+            Route::post('/', [PaymentOrderController::class, 'store'])->middleware('throttle:10,1,payment-order-request:');
+            Route::get('/{order:reference}', [PaymentOrderController::class, 'show']);
+            Route::patch('/{order:reference}', [PaymentOrderController::class, 'update'])->middleware('throttle:30,1,payment-order-review:');
+            Route::post('/{order:reference}/documents', [PaymentOrderController::class, 'documents'])->middleware('throttle:20,1,payment-order-documents:');
+            Route::post('/{order:reference}/receipt', [PaymentOrderController::class, 'receipt'])->middleware('throttle:20,1,payment-order-receipts:');
+            Route::get('/{order:reference}/documents/{file}', [PaymentOrderController::class, 'document']);
+            Route::get('/{order:reference}/print', [PaymentOrderController::class, 'print']);
+        });
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::patch('/auth/profile', [AuthController::class, 'updateProfile'])->middleware(['role:admin,inspector,evaluator,pacd', 'throttle:20,1,profile-update:']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -42,6 +59,7 @@ Route::prefix('api')->group(function (): void {
         Route::post('/client/account/change-request', [CooperativeAccountChangeController::class, 'store'])->middleware(['role:client', 'throttle:10,1,account-change:']);
         Route::get('/client/account', [AuthController::class, 'me'])->middleware('role:client');
         Route::middleware('role:client')->group(function (): void {
+            Route::post('/franchise/applications/{application:reference}/compliance', [ApplicationReviewController::class, 'comply'])->middleware('throttle:20,1,application-compliance:');
             Route::get('/inspection/availability', [InspectionBookingController::class, 'availability']);
             Route::get('/inspection/options', [InspectionBookingController::class, 'options']);
             Route::post('/inspection/bookings/{reference}/reinspection', [InspectionBookingController::class, 'reinspection'])->middleware('throttle:15,1,inspection-reinspection:');
@@ -123,6 +141,7 @@ Route::prefix('api')->group(function (): void {
             Route::post('/transport-routes/{code}/units/{unit}/requests', [OperationalUnitRequestController::class, 'store'])->whereNumber('unit')->middleware('throttle:30,1,unit-request-create:');
             Route::get('/transport-routes/{code}/units', [FranchiseApplicationController::class, 'existingRouteUnits']);
             Route::post('/transport-routes/{code}/units', [FranchiseApplicationController::class, 'saveExistingRouteUnit'])->middleware('throttle:60,1');
+            Route::patch('/applications/{application}/review-workflow', [ApplicationReviewController::class, 'update'])->middleware('throttle:30,1,application-review:');
             Route::patch('/applications/{application}/processing-stage', [FranchiseApplicationController::class, 'updateProcessingStage'])->middleware('throttle:60,1,permit-processing:');
             Route::patch('/applications/{application}', [FranchiseApplicationController::class, 'update']);
             Route::patch('/franchise-documents/{uuid}', [FranchiseApplicationController::class, 'reviewDocument']);

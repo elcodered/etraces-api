@@ -25,7 +25,7 @@ class FranchiseApplication extends Model
 
     protected function casts(): array
     {
-        return ['processing_updated_at' => 'datetime', 'completed_at' => 'datetime'];
+        return ['review_workflow' => 'array', 'processing_updated_at' => 'datetime', 'completed_at' => 'datetime'];
     }
 
     public function evaluator(): BelongsTo

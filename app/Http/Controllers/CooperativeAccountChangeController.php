@@ -17,7 +17,7 @@ class CooperativeAccountChangeController extends Controller
 {
     private const FIELDS = ['name', 'email', 'contact_number', 'cooperative_name', 'registration_number'];
 
-    private const DOCUMENTS = ['board_resolution', 'representative_id', 'cooperative_document'];
+    private const DOCUMENTS = ['board_resolution', 'representative_id', 'cooperative_document', 'profile_photo'];
 
     public function store(Request $request): JsonResponse
     {
@@ -36,6 +36,8 @@ class CooperativeAccountChangeController extends Controller
             'reason' => ['required', 'string', 'max:5000'],
             'current_password' => ['required', 'string', 'current_password:web'],
             ...array_fill_keys(self::DOCUMENTS, ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120']),
+            'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
+            'remove_profile_photo' => ['sometimes', 'boolean'],
         ]);
         $paths = [];
         try {
@@ -55,6 +57,13 @@ class CooperativeAccountChangeController extends Controller
                 }
                 if (trim($data['reason']) === '') {
                     throw ValidationException::withMessages(['reason' => 'Explain why the account needs to be updated.']);
+                }
+                $removePhoto = $request->boolean('remove_profile_photo');
+                if ($removePhoto && ($request->hasFile('profile_photo') || ! $user->profile_photo_path)) {
+                    throw ValidationException::withMessages(['profile_photo' => 'Choose either a replacement picture or removal of your current picture.']);
+                }
+                if ($removePhoto || $request->hasFile('profile_photo')) {
+                    $changes['profile_photo'] = ['before' => $user->profile_photo_path ? 'Current profile picture' : 'Initials', 'after' => $removePhoto ? 'Initials' : 'New profile picture'];
                 }
                 $documents = [];
                 foreach (self::DOCUMENTS as $type) {
@@ -76,6 +85,7 @@ class CooperativeAccountChangeController extends Controller
                     'id' => $id, 'status' => 'pending', 'changes' => $changes, 'documents' => $documents,
                     'reason' => trim($data['reason']), 'submitted_at' => now()->toIso8601String(),
                     'submitted_by' => $user->id, 'submitted_by_name' => $user->name,
+                    'remove_profile_photo' => $removePhoto, 'photo_before' => hash('sha256', $user->profile_photo_path ?? ''),
                 ];
                 $user->recordAccountEvent('account_change_requested', $user, $user->status, trim($data['reason']), [
                     'request_id' => $id, 'changes' => $changes,
@@ -99,7 +109,8 @@ class CooperativeAccountChangeController extends Controller
             'request_id' => ['required', 'uuid'], 'decision' => ['required', Rule::in(['approved', 'rejected'])],
             'reason' => ['required', 'string', 'max:5000'],
         ]);
-        $user = DB::transaction(function () use ($request, $user, $data): User {
+        $oldPhotoPath = null;
+        $user = DB::transaction(function () use ($request, $user, $data, &$oldPhotoPath): User {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_unless($user->hasAccessRole('client'), 403);
             $change = $user->cooperative_account_change;
@@ -110,6 +121,12 @@ class CooperativeAccountChangeController extends Controller
             if ($data['decision'] === 'approved') {
                 abort_unless($user->status === 'approved', 422, 'The cooperative account must be approved before its changes can be approved.');
                 foreach ($change['changes'] as $field => $values) {
+                    if ($field === 'profile_photo') {
+                        abort_unless(hash_equals($change['photo_before'], hash('sha256', $user->profile_photo_path ?? '')), 409, 'The profile picture changed after submission. Reject this request and ask for a new one.');
+                        $oldPhotoPath = $user->profile_photo_path;
+
+                        continue;
+                    }
                     abort_unless(in_array($field, self::FIELDS, true) && $user->{$field} === $values['before'], 409, 'Account details changed after submission. Reject this request and ask the cooperative to submit a new one.');
                 }
                 if (isset($change['changes']['email'])) {
@@ -119,7 +136,12 @@ class CooperativeAccountChangeController extends Controller
                     abort_unless(Storage::disk('local')->exists($document['path']), 422, 'A replacement document is unavailable. Reject this request and ask for a new upload.');
                 }
                 foreach ($change['changes'] as $field => $values) {
-                    $user->{$field} = $values['after'];
+                    if ($field !== 'profile_photo') {
+                        $user->{$field} = $values['after'];
+                    }
+                }
+                if ($change['remove_profile_photo'] ?? false) {
+                    $user->profile_photo_path = null;
                 }
                 if (isset($change['changes']['name'])) {
                     $user->first_name = null;
@@ -132,7 +154,9 @@ class CooperativeAccountChangeController extends Controller
                 $reviews = $user->account_document_reviews ?? [];
                 foreach ($change['documents'] as $type => $document) {
                     $user->{$type.'_path'} = $document['path'];
-                    $reviews[$type] = true;
+                    if ($type !== 'profile_photo') {
+                        $reviews[$type] = true;
+                    }
                 }
                 $user->account_document_reviews = $reviews;
             }
@@ -150,6 +174,10 @@ class CooperativeAccountChangeController extends Controller
 
             return $user;
         });
+
+        if ($oldPhotoPath) {
+            Storage::disk('local')->delete($oldPhotoPath);
+        }
 
         return response()->json(['user' => $user, 'message' => $data['decision'] === 'approved' ? 'Account changes approved and applied.' : 'Account changes rejected. Current details remain active.']);
     }

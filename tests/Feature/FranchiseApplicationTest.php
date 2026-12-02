@@ -111,7 +111,7 @@ class FranchiseApplicationTest extends TestCase
         foreach ($application->documents as $document) {
             $this->patchJson('/api/admin/franchise-documents/'.$document->uuid, ['status' => 'approved'])->assertOk();
         }
-        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'approved'])->assertOk()->assertJsonPath('application.status', 'approved');
+        $this->approveThroughReview($application)->assertOk()->assertJsonPath('application.status', 'approved');
     }
 
     public function test_combined_application_rejects_separate_request_types_and_requires_substitute_units(): void
@@ -190,7 +190,7 @@ class FranchiseApplicationTest extends TestCase
         foreach ($application->documents as $attachment) {
             $this->patchJson('/api/admin/franchise-documents/'.$attachment->uuid, ['status' => 'approved'])->assertOk();
         }
-        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'approved'])->assertOk()->assertJsonPath('application.status', 'approved');
+        $this->approveThroughReview($application)->assertOk()->assertJsonPath('application.status', 'approved');
     }
 
     public function test_renewal_requires_all_four_additional_documents_and_standard_requirements(): void
@@ -421,9 +421,9 @@ class FranchiseApplicationTest extends TestCase
         $this->patchJson('/api/admin/franchise-documents/'.$document->uuid, ['reviewed' => true])->assertOk();
         $this->assertDatabaseHas('franchise_documents', ['id' => $document->id, 'reviewed_by' => $admin->id]);
         $application->documents()->update(['reviewed_at' => now(), 'reviewed_by' => $admin->id]);
-        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'approved', 'review_notes' => 'Requirements complete.'])->assertOk()->assertJsonPath('application.status', 'approved');
+        $this->approveThroughReview($application, 'Requirements complete.')->assertOk()->assertJsonPath('application.status', 'approved');
         $this->assertDatabaseHas('franchise_applications', ['id' => $application->id, 'status' => 'approved', 'reviewed_by' => $admin->id]);
-        $this->assertDatabaseHas('franchise_events', ['franchise_application_id' => $application->id, 'action' => 'Status changed to approved']);
+        $this->assertDatabaseHas('franchise_events', ['franchise_application_id' => $application->id, 'action' => 'Department Head decision: approved']);
         $this->actingAs($client)->getJson('/api/franchise/applications')->assertOk()->assertJsonPath('applications.0.review_notes', 'Requirements complete.');
     }
 
@@ -656,10 +656,33 @@ class FranchiseApplicationTest extends TestCase
             $this->get($document['url'])->assertOk();
             $this->patchJson('/api/admin/franchise-documents/'.$document['id'], ['status' => 'approved'])->assertOk();
         }
-        $this->patchJson($path, ['status' => 'approved'])->assertOk()->assertJsonPath('application.status', 'approved');
+        $this->approveThroughReview(FranchiseApplication::findOrFail((int) basename($path)))->assertOk()->assertJsonPath('application.status', 'approved');
         $this->post($path.'/units', ['mv' => 'MV-4', 'plate' => 'PLATE-4', 'orcr' => $file()], ['Accept' => 'application/json'])->assertUnprocessable();
         $this->postJson('/api/admin/transport-routes/B6/units', ['mv' => 'EX-MV', 'body' => 'EX-BODY', 'plate' => 'EX-PLATE'])->assertOk();
         $this->actingAs($client)->post($path.'/units', ['mv' => 'MV-5', 'plate' => 'PLATE-5', 'orcr' => $file()], ['Accept' => 'application/json'])->assertForbidden();
+    }
+
+    public function test_evaluators_can_only_mark_documents_reviewed_or_needs_correction(): void
+    {
+        Storage::fake('local');
+        $client = User::factory()->approved()->create();
+        $record = $this->actingAs($client)->postJson('/api/franchise/applications', $this->payload($client))->assertCreated()->json('application');
+        $document = FranchiseDocument::where('uuid', $record['documents'][0]['id'])->firstOrFail();
+        $path = '/api/admin/franchise-documents/'.$document->uuid;
+        $evaluator = User::factory()->approved()->create(['role' => 'evaluator']);
+        $this->actingAs($evaluator);
+        foreach ([['status' => 'pending'], ['status' => 'approved'], ['reviewed' => false]] as $payload) {
+            $this->patchJson($path, $payload)->assertForbidden();
+            $this->assertNull($document->fresh()->reviewed_at);
+        }
+        $this->patchJson($path, ['status' => 'reviewed'])->assertOk();
+        $this->assertSame('reviewed', $document->fresh()->review_status);
+        $this->assertNotNull($document->fresh()->reviewed_at);
+        $this->patchJson($path, ['status' => 'nc'])->assertUnprocessable();
+        $this->patchJson($path, ['status' => 'nc', 'notice' => 'Upload a clearer copy.'])->assertOk();
+        $this->assertSame('nc', $document->fresh()->review_status);
+        $this->assertSame('Upload a clearer copy.', $document->fresh()->notice);
+        $this->assertNull($document->fresh()->reviewed_at);
     }
 
     public function test_evaluator_can_evaluate_and_endorse_new_franchises_but_cannot_act_beyond_endorsement(): void
@@ -689,11 +712,11 @@ class FranchiseApplicationTest extends TestCase
         $this->getJson('/api/franchise/applications/'.$record['reference'])->assertOk()->assertJsonPath('application.processing.stage', 'endorsed');
         $this->actingAs(User::factory()->admin()->create())->patchJson($path.'/processing-stage', ['processing_stage' => 'department_approval'])->assertUnprocessable();
         $this->patchJson($path.'/processing-stage', ['processing_stage' => 'preparing_authority'])->assertOk()->assertJsonPath('application.events.0.action', 'Preparation of Provisional Authority');
-        $this->patchJson($path.'/processing-stage', ['processing_stage' => 'department_approval'])->assertOk();
-        $this->patchJson($path, ['status' => 'approved'])->assertOk()->assertJsonPath('application.status', 'approved');
+        $this->recordDepartmentApproval(FranchiseApplication::findOrFail((int) basename($path)))->assertOk();
+        $this->patchJson($path.'/processing-stage', ['processing_stage' => 'complied'])->assertOk()->assertJsonPath('application.status', 'approved');
     }
 
-    public function test_application_completion_time_is_preserved_until_review_is_reopened(): void
+    public function test_application_completion_time_is_preserved_and_a_head_cannot_bypass_final_review(): void
     {
         Storage::fake('local');
         $client = User::factory()->approved()->create();
@@ -702,18 +725,15 @@ class FranchiseApplicationTest extends TestCase
         foreach ($record['documents'] as $document) {
             $this->patchJson('/api/admin/franchise-documents/'.$document['id'], ['status' => 'approved'])->assertOk();
         }
-        $path = '/api/admin/applications/'.$record['id'];
+        $application = FranchiseApplication::findOrFail($record['id']);
         $this->travel(2)->days();
-        $this->patchJson($path, ['status' => 'approved'])->assertOk();
-        $completed = FranchiseApplication::findOrFail($record['id'])->completed_at;
+        $this->approveThroughReview($application)->assertOk();
+        $completed = $application->fresh()->completed_at;
         $this->assertNotNull($completed);
         $this->travel(1)->hours();
-        $this->patchJson($path, ['status' => 'approved', 'review_notes' => 'Notes updated.'])->assertOk();
-        $this->assertTrue($completed->equalTo(FranchiseApplication::findOrFail($record['id'])->completed_at));
-        $this->patchJson($path, ['status' => 'in_review'])->assertOk();
-        $this->assertNull(FranchiseApplication::findOrFail($record['id'])->completed_at);
-        $this->travel(1)->hours();
-        $this->patchJson($path, ['status' => 'approved'])->assertOk();
-        $this->assertTrue(FranchiseApplication::findOrFail($record['id'])->completed_at->greaterThan($completed));
+        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'approved', 'review_notes' => 'Overwrite decision.'])->assertForbidden();
+        $this->patchJson('/api/admin/applications/'.$application->id, ['status' => 'in_review'])->assertUnprocessable();
+        $this->assertTrue($completed->equalTo($application->fresh()->completed_at));
+        $this->assertSame('Requirements complete.', $application->fresh()->review_notes);
     }
 }

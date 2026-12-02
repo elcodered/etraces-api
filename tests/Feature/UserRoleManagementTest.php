@@ -31,7 +31,7 @@ class UserRoleManagementTest extends TestCase
         User::factory()->approved()->create(['name' => 'Client Searchable', 'board_resolution_path' => 'private/board.pdf']);
         $this->actingAs($admin)->getJson('/api/admin/users?search=Searchable&role=pacd')->assertOk()
             ->assertJsonPath('users.total', 1)->assertJsonPath('users.data.0.name', 'PACD Searchable')
-            ->assertJsonCount(5, 'roles');
+            ->assertJsonCount(6, 'roles');
         User::factory()->count(21)->create();
         $this->getJson('/api/admin/users')->assertOk()->assertJsonCount(20, 'users.data')
             ->assertJsonMissingPath('users.data.0.password')->assertJsonMissingPath('users.data.0.board_resolution_path')
