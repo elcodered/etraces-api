@@ -29,6 +29,7 @@ class RouteAllocationTest extends TestCase
 
     public function test_existing_operational_fleets_can_exceed_allocation_and_each_edit_is_audited(): void
     {
+        DB::table('franchise_routes')->where('code', 'B1')->update(['approved_operational_units' => 17]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         $path = '/api/admin/transport-routes/B1/units';
