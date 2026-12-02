@@ -28,7 +28,7 @@ class PublicTransportRoutesTest extends TestCase
         $this->assertCount(5, $permits->where('status', 'dissolved'));
         $this->assertNull($permits['R14']['authorizedUnits']);
         foreach ($franchise as $route) {
-            $this->assertEqualsCanonicalizing(['code', 'name', 'authorizedUnits', 'existingUnitCount', 'status'], array_keys($route));
+            $this->assertEqualsCanonicalizing(['code', 'name', 'authorizedUnits', 'approvedOperationalUnits', 'existingUnitCount', 'status'], array_keys($route));
         }
         foreach ($permits as $route) {
             $this->assertEqualsCanonicalizing(['code', 'name', 'authorizedUnits', 'status'], array_keys($route));

@@ -118,7 +118,7 @@ class FranchiseApplicationController extends Controller
     {
         $counts = DB::table('existing_route_units')->selectRaw('route_code, COUNT(*) as total')->groupBy('route_code')->pluck('total', 'route_code');
 
-        return response()->json(['routes' => DB::table('franchise_routes')->when($inactiveOnly, fn ($query) => $query->where('status', 'inactive'))->get()->sort(fn ($a, $b): int => strnatcmp($a->code, $b->code))->values()->map(fn ($route): array => ['code' => $route->code, 'name' => $route->name, 'authorizedUnits' => $route->authorized_units, 'existingUnitCount' => (int) ($counts[$route->code] ?? 0), 'status' => $route->status])]);
+        return response()->json(['routes' => DB::table('franchise_routes')->when($inactiveOnly, fn ($query) => $query->where('status', 'inactive'))->get()->sort(fn ($a, $b): int => strnatcmp($a->code, $b->code))->values()->map(fn ($route): array => ['code' => $route->code, 'name' => $route->name, 'authorizedUnits' => $route->authorized_units, 'approvedOperationalUnits' => (int) $route->approved_operational_units, 'existingUnitCount' => (int) ($counts[$route->code] ?? 0), 'status' => $route->status])]);
     }
 
     public function updateAuthorizedUnits(Request $request, string $code): JsonResponse
@@ -137,17 +137,34 @@ class FranchiseApplicationController extends Controller
         return response()->json(['code' => $code, 'authorizedUnits' => (int) $data['authorized_units']]);
     }
 
+    public function updateOperationalUnitLimit(Request $request, string $code): JsonResponse
+    {
+        abort_unless($request->user()->hasAccessRole('admin'), 403);
+        $data = $request->validate(['approved_operational_units' => ['required', 'integer', 'min:0', 'max:4294967295']]);
+        DB::transaction(function () use ($request, $code, $data): void {
+            $route = DB::table('franchise_routes')->where('code', $code)->lockForUpdate()->first();
+            abort_unless($route, 404);
+            if ((int) $route->approved_operational_units !== (int) $data['approved_operational_units']) {
+                DB::table('franchise_routes')->where('code', $code)->update(['approved_operational_units' => $data['approved_operational_units']]);
+                $this->recordRouteUnitEvent($request, $code, null, 'operational_limit_updated', ['approved_operational_units' => (int) $route->approved_operational_units], ['approved_operational_units' => (int) $data['approved_operational_units']]);
+            }
+        });
+
+        return response()->json(['code' => $code, 'approvedOperationalUnits' => (int) $data['approved_operational_units']]);
+    }
+
     public function existingRouteUnits(Request $request, string $code): JsonResponse
     {
         abort_unless($request->user()->hasAccessRole('admin', 'evaluator'), 403);
-        abort_unless(DB::table('franchise_routes')->where('code', $code)->exists(), 404);
+        $route = DB::table('franchise_routes')->where('code', $code)->first();
+        abort_unless($route, 404);
 
         $events = DB::table('existing_route_unit_events as events')->join('users', 'users.id', '=', 'events.actor_id')
             ->where('events.route_code', $code)->orderByDesc('events.id')
             ->get(['events.id', 'events.unit_id', 'events.action', 'events.before', 'events.after', 'events.created_at', 'users.name as actor'])
             ->map(fn ($event): array => ['id' => $event->id, 'unit_id' => $event->unit_id, 'action' => $event->action, 'before' => $event->before ? json_decode($event->before, true) : null, 'after' => $event->after ? json_decode($event->after, true) : null, 'at' => Carbon::parse($event->created_at)->toIso8601String(), 'actor' => $event->actor]);
 
-        return response()->json(['units' => DB::table('existing_route_units')->where('route_code', $code)->orderBy('body')->get(['id', 'route_code', 'plate', 'body', 'mv']), 'events' => $events, 'edit_count' => $events->where('action', 'updated')->count()]);
+        return response()->json(['approvedOperationalUnits' => (int) $route->approved_operational_units, 'units' => DB::table('existing_route_units')->where('route_code', $code)->orderBy('body')->get(['id', 'route_code', 'plate', 'body', 'mv']), 'events' => $events, 'edit_count' => $events->where('action', 'updated')->count()]);
     }
 
     public function saveExistingRouteUnit(Request $request, string $code, ?int $unit = null): JsonResponse
@@ -179,6 +196,8 @@ class FranchiseApplicationController extends Controller
             }
             $values = [...$data, 'updated_by' => $request->user()->id, 'updated_at' => now()];
             if ($unit === null) {
+                $encodedCount = DB::table('existing_route_units')->where('route_code', $code)->count();
+                abort_if($encodedCount >= (int) $route->approved_operational_units, 422, 'The admin-approved operational-unit limit has been reached. Ask an administrator to increase the limit before encoding another unit.');
                 $unit = DB::table('existing_route_units')->insertGetId([...$values, 'route_code' => $code, 'created_by' => $request->user()->id, 'created_at' => now()]);
             } else {
                 DB::table('existing_route_units')->where('route_code', $code)->where('id', $unit)->update($values);

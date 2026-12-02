@@ -111,6 +111,7 @@ Route::prefix('api')->group(function (): void {
             Route::patch('/complaints/{reference}', [ComplaintController::class, 'update']);
             Route::patch('/transport-routes/{code}/status', [FranchiseApplicationController::class, 'updateRouteStatus'])->middleware('throttle:60,1');
             Route::patch('/transport-routes/{code}/authorized-units', [FranchiseApplicationController::class, 'updateAuthorizedUnits'])->middleware('throttle:60,1');
+            Route::patch('/transport-routes/{code}/operational-unit-limit', [FranchiseApplicationController::class, 'updateOperationalUnitLimit'])->middleware('throttle:60,1');
             Route::get('/planning/scenarios', [RoutePlanningController::class, 'index']);
             Route::post('/planning/scenarios', [RoutePlanningController::class, 'store'])->middleware('throttle:30,1');
             Route::get('/planning/scenarios/{scenario}', [RoutePlanningController::class, 'show'])->whereNumber('scenario');
