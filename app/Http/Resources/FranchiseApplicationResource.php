@@ -12,6 +12,7 @@ class FranchiseApplicationResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $unitNumbers = $this->units->values()->mapWithKeys(fn ($unit, int $index): array => [$unit->id => $index + 1]);
         $completion = null;
         if ($this->application_type === 'special_permit' && ($request->user()?->hasAccessRole('admin') || $request->user()?->id === $this->user_id)) {
             $files = DB::table('special_permit_completion_files')->where('franchise_application_id', $this->id)->latest('id')->get()->unique('type')->keyBy('type');
@@ -47,14 +48,14 @@ class FranchiseApplicationResource extends JsonResource
             'current_authorized_units' => $this->current_authorized_units,
             'review_notes' => $this->review_notes, 'created_at' => $this->created_at->toIso8601String(),
             'units' => $this->units->map(fn ($unit): array => ['id' => 'UNIT-'.$unit->id, 'mv' => $unit->mv, 'body' => $this->application_type === 'special_permit' ? null : $unit->body, 'plate' => $unit->plate, 'replacement' => $unit->replacement, 'route' => $this->special_permit_route_code ?? $this->route_code, 'coop' => 'COOP-'.$this->user_id, 'application' => $this->reference])->all(),
-            'documents' => $this->documents->map(function (FranchiseDocument $doc): array {
+            'documents' => $this->documents->map(function (FranchiseDocument $doc) use ($unitNumbers): array {
                 $audit = $doc->auditTrail();
 
                 return [
                     'id' => $doc->uuid, 'key' => $doc->franchise_unit_id ? $doc->key.'-UNIT-'.$doc->franchise_unit_id : $doc->key,
                     'label' => ($this->application_type === 'special_permit' && $doc->key === 'vehicleInspection' ? 'Certificate of Roadworthiness — all units' : ($this->application_type === 'dropping_substitution' ? match ($doc->key) {
                         'operationalList' => 'Annex A — List of operational tricycle / motorela units', 'orcr' => 'Annex B — OR/CR of unit to be substituted', 'insurance' => 'Annex C — Insurance of unit to be substituted (unit, driver, and passengers)', 'vehicleInspection' => 'Annex D — Road worthiness of unit to be substituted (CTTMD–RTCD)', default => config('franchise.documents.'.$doc->key)
-                    } : config('franchise.documents.'.$doc->key))).($doc->franchise_unit_id ? ' — unit '.$doc->franchise_unit_id : ''),
+                    } : config('franchise.documents.'.$doc->key))).($doc->franchise_unit_id ? ' — unit '.($this->application_type === 'special_permit' ? $unitNumbers->get($doc->franchise_unit_id) : $doc->franchise_unit_id) : ''),
                     'filename' => $doc->original_name, 'mime_type' => $doc->mime_type,
                     'review_status' => $doc->review_status, 'notice' => $doc->notice, 'client_response' => $doc->client_response, 'responded_at' => $doc->responded_at?->toIso8601String(),
                     'document_key' => $doc->key, 'reviewed' => (bool) $doc->reviewed_at, 'url' => '/api/franchise/documents/'.$doc->uuid,

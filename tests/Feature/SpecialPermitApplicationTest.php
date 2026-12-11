@@ -76,6 +76,28 @@ class SpecialPermitApplicationTest extends TestCase
         $this->assertNotSame($routes['B1']['name'], collect($franchiseRoutes)->firstWhere('code', 'B1')['name']);
     }
 
+    public function test_document_labels_number_units_within_each_special_permit(): void
+    {
+        Storage::fake('local');
+        $earlierApplication = FranchiseApplication::factory()->create();
+        for ($number = 1; $number <= 9; $number++) {
+            $earlierApplication->units()->create(['mv' => 'EARLIER-MV-'.$number, 'body' => 'B6-'.$number, 'plate' => 'EARLIER-PLATE-'.$number]);
+        }
+
+        $client = User::factory()->approved()->create();
+        $created = $this->actingAs($client)->postJson('/api/franchise/applications', $this->payload($client))->assertCreated();
+        $this->assertSame('UNIT-10', $created->json('application.units.0.id'));
+        $this->assertSame('UNIT-11', $created->json('application.units.1.id'));
+
+        $application = $this->getJson('/api/franchise/applications/'.$created->json('application.reference'))->assertOk()->json('application');
+        $documents = collect($application['documents'])->keyBy('key');
+        foreach ([10 => 1, 11 => 2] as $unitId => $number) {
+            $this->assertSame('OR/CR — unit '.$number, $documents['orcr-UNIT-'.$unitId]['label']);
+            $this->assertSame('Vehicle insurance — unit '.$number, $documents['insurance-UNIT-'.$unitId]['label']);
+        }
+        $this->assertSame('Certificate of Roadworthiness — all units', $documents['vehicleInspection']['label']);
+    }
+
     public static function permitReasons(): array
     {
         return [['route_modification', null], ['fleet_augmentation', null], ['both', null], ['others', 'Extend service during terminal repairs.']];
