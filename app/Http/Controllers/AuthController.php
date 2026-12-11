@@ -86,7 +86,10 @@ class AuthController extends Controller
     {
         $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required_without:first_name', 'nullable', 'string', 'max:255'],
+            'first_name' => ['required_without:name', 'required_with:middle_name,last_name', 'nullable', 'string', 'max:80'],
+            'middle_name' => ['nullable', 'string', 'max:80'],
+            'last_name' => ['required_without:name', 'required_with:first_name,middle_name', 'nullable', 'string', 'max:80'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
             'cooperative_name' => ['required', 'string', 'max:255'],
@@ -96,6 +99,9 @@ class AuthController extends Controller
             'representative_id' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'cooperative_document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ]);
+        if (! empty($data['first_name'])) {
+            $data['name'] = implode(' ', array_filter([$data['first_name'], $data['middle_name'] ?? null, $data['last_name']], fn (?string $part): bool => $part !== null && $part !== ''));
+        }
         $paths = [];
         try {
             DB::transaction(function () use ($data, $request, &$paths): void {

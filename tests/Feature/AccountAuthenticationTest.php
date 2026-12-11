@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -37,6 +38,71 @@ class AccountAuthenticationTest extends TestCase
         $this->assertNull($user->account_audit_trail[0]['previous_status']);
         $this->assertSame('pending', $user->account_audit_trail[0]['new_status']);
         $this->assertDatabaseHas('users', ['id' => $user->id, 'cooperative_name' => 'Test Cooperative']);
+    }
+
+    public function test_registration_stores_separate_names_and_exposes_them_in_the_account_api(): void
+    {
+        Storage::fake('local');
+        foreach ([null, ' Santos '] as $index => $middleName) {
+            $email = 'split-name-'.$index.'@example.test';
+            $this->postJson('/api/auth/register', [
+                'name' => 'Ignored full name',
+                'first_name' => ' Maria Clara ', 'middle_name' => $middleName, 'last_name' => ' Dela Cruz ',
+                'email' => $email,
+                'password' => 'Client-pass-123', 'password_confirmation' => 'Client-pass-123',
+                'cooperative_name' => 'Test Cooperative', 'contact_number' => '09123456789',
+                'board_resolution' => UploadedFile::fake()->create('board.pdf', 30, 'application/pdf'),
+                'representative_id' => UploadedFile::fake()->create('identity.pdf', 30, 'application/pdf'),
+                'cooperative_document' => UploadedFile::fake()->create('registration.pdf', 30, 'application/pdf'),
+            ])->assertCreated();
+
+            $user = User::where('email', $email)->firstOrFail();
+            $expectedName = $middleName === null ? 'Maria Clara Dela Cruz' : 'Maria Clara Santos Dela Cruz';
+            $this->assertDatabaseHas('users', [
+                'id' => $user->id, 'name' => $expectedName,
+                'first_name' => 'Maria Clara', 'middle_name' => $middleName === null ? null : 'Santos', 'last_name' => 'Dela Cruz',
+            ]);
+            $user->status = 'approved';
+            $user->save();
+            $this->actingAs($user)->getJson('/api/client/account')->assertOk()
+                ->assertJsonPath('user.name', $expectedName)
+                ->assertJsonPath('user.first_name', 'Maria Clara')
+                ->assertJsonPath('user.middle_name', $middleName === null ? null : 'Santos')
+                ->assertJsonPath('user.last_name', 'Dela Cruz');
+            auth()->forgetGuards();
+        }
+    }
+
+    public function test_registration_accepts_separate_names_without_a_full_name(): void
+    {
+        Storage::fake('local');
+        $this->postJson('/api/auth/register', [
+            'first_name' => 'Juan', 'middle_name' => '', 'last_name' => 'Dela Cruz',
+            'email' => 'juan@example.test',
+            'password' => 'Client-pass-123', 'password_confirmation' => 'Client-pass-123',
+            'cooperative_name' => 'Test Cooperative', 'contact_number' => '09123456789',
+            'board_resolution' => UploadedFile::fake()->create('board.pdf', 30, 'application/pdf'),
+            'representative_id' => UploadedFile::fake()->create('identity.pdf', 30, 'application/pdf'),
+            'cooperative_document' => UploadedFile::fake()->create('registration.pdf', 30, 'application/pdf'),
+        ])->assertCreated();
+        $this->assertDatabaseHas('users', [
+            'email' => 'juan@example.test', 'name' => 'Juan Dela Cruz',
+            'first_name' => 'Juan', 'middle_name' => null, 'last_name' => 'Dela Cruz',
+        ]);
+    }
+
+    public function test_registration_rejects_partial_and_overlong_separate_names(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        foreach ([
+            [['name' => 'Legacy Name', 'first_name' => 'Juan'], ['last_name']],
+            [['name' => 'Legacy Name', 'last_name' => 'Dela Cruz'], ['first_name']],
+            [['name' => 'Legacy Name', 'middle_name' => 'Santos'], ['first_name', 'last_name']],
+            [['first_name' => str_repeat('a', 81), 'middle_name' => str_repeat('b', 81), 'last_name' => str_repeat('c', 81)], ['first_name', 'middle_name', 'last_name']],
+        ] as [$names, $errors]) {
+            $this->postJson('/api/auth/register', $names)->assertUnprocessable()->assertJsonValidationErrors($errors);
+        }
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_registration_rejects_missing_fields_and_documents(): void

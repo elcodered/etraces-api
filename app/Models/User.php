@@ -13,7 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'email', 'password', 'cooperative_name', 'registration_number', 'contact_number'])]
+#[Fillable(['name', 'first_name', 'middle_name', 'last_name', 'email', 'password', 'cooperative_name', 'registration_number', 'contact_number'])]
 #[Hidden(['password', 'remember_token', 'board_resolution_path', 'representative_id_path', 'cooperative_document_path', 'cooperative_account_change', 'profile_photo_path'])]
 class User extends Authenticatable
 {
