@@ -52,6 +52,9 @@ class FranchiseApplicationController extends Controller
             return response()->json(['draft' => null]);
         }
         $payload = json_decode($draft->payload, true);
+        if ($type === 'special_permit') {
+            $payload['units'] = array_map(fn (array $unit): array => [...$unit, 'body' => null], $payload['units']);
+        }
         $documents = FranchiseDocument::where('draft_uuid', $draft->uuid)->where('user_id', $request->user()->id)->whereNull('franchise_application_id')->get()->keyBy('uuid');
         $payload['step'] = min($payload['step'], $type === 'special_permit' ? 2 : 3);
         $payload['files'] = [];
@@ -84,6 +87,9 @@ class FranchiseApplicationController extends Controller
             'units.*.replacement.*' => ['nullable', 'string', 'max:100'],
             'uploads' => ['present', 'array', 'max:1600'], 'uploads.*' => ['array', 'max:10'], 'uploads.*.*' => ['uuid'],
         ]);
+        if ($type === 'special_permit') {
+            $data['units'] = array_map(fn (array $unit): array => [...$unit, 'body' => null], $data['units']);
+        }
         DB::transaction(function () use ($request, $data, $type): void {
             User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_if(FranchiseApplication::where('user_id', $request->user()->id)->where('submission_key', $data['submission_key'])->exists(), 409, 'This draft has already been submitted.');
@@ -421,7 +427,7 @@ class FranchiseApplicationController extends Controller
             $application->save();
             $units = [];
             foreach (array_values($data['units']) as $index => $unit) {
-                $bodyNumber = $isSubstitution ? strtoupper($unit['body']) : $route->code.'-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT);
+                $bodyNumber = $isSpecialPermit ? null : ($isSubstitution ? strtoupper($unit['body']) : $route->code.'-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT));
                 $units[] = $application->units()->create(['mv' => strtoupper($unit['mv']), 'body' => $bodyNumber, 'plate' => strtoupper($unit['plate']), 'replacement' => isset($unit['replacement']) ? array_map('strtoupper', $unit['replacement']) : null]);
             }
             foreach ($assignments as $assignment) {

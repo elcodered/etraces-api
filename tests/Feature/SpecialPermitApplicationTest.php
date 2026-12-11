@@ -99,7 +99,7 @@ class SpecialPermitApplicationTest extends TestCase
         array_pop($payload['units']);
         $created = $this->postJson('/api/franchise/applications', $payload)->assertCreated()
             ->assertJsonPath('application.authorized_units', 7)
-            ->assertJsonPath('application.units.6.body', 'B3-007')
+            ->assertJsonPath('application.units.6.body', null)
             ->assertJsonCount(7, 'application.units');
         $this->assertDatabaseHas('franchise_applications', ['id' => $created->json('application.id'), 'authorized_units' => 7]);
     }
@@ -123,13 +123,14 @@ class SpecialPermitApplicationTest extends TestCase
     }
 
     #[DataProvider('permitReasons')]
-    public function test_special_permits_save_their_own_route_reason_and_automatic_units(string $operation, ?string $reason): void
+    public function test_special_permits_save_their_own_route_reason_and_units_without_assigned_numbers(string $operation, ?string $reason): void
     {
         Storage::fake('local');
         $client = User::factory()->approved()->create();
         $payload = $this->payload($client);
         $payload['operation'] = $operation;
         $payload['reason'] = $reason;
+        $payload['units'][0]['body'] = 'G12-001';
         $created = $this->actingAs($client)->postJson('/api/franchise/applications', $payload)->assertCreated()
             ->assertJsonPath('application.type', 'Special Permit')
             ->assertJsonPath('application.application_type', 'special_permit')
@@ -140,13 +141,16 @@ class SpecialPermitApplicationTest extends TestCase
             ->assertJsonPath('application.operation', $operation)
             ->assertJsonPath('application.reason_label', config('special_permit.reasons.'.$operation))
             ->assertJsonPath('application.reason', $reason)
-            ->assertJsonPath('application.units.0.body', 'G12-001')
-            ->assertJsonPath('application.units.1.body', 'G12-002')
+            ->assertJsonPath('application.units.0.body', null)
+            ->assertJsonPath('application.units.1.body', null)
             ->assertJsonPath('application.units.0.route', 'G12')
             ->assertJsonCount(7, 'application.documents');
         $this->assertDatabaseHas('franchise_applications', ['id' => $created->json('application.id'), 'route_code' => null, 'special_permit_route_code' => 'G12']);
+        $this->assertDatabaseHas('franchise_units', ['franchise_application_id' => $created->json('application.id'), 'mv' => $payload['units'][0]['mv'], 'body' => null]);
         $this->postJson('/api/franchise/applications', $payload)->assertOk()->assertJsonPath('application.id', $created->json('application.id'));
         $this->assertDatabaseCount('franchise_applications', 1);
+        DB::table('franchise_units')->where('franchise_application_id', $created->json('application.id'))->where('mv', 'MV-1')->update(['body' => 'G12-001']);
+        $this->getJson('/api/franchise/applications/'.$created->json('application.reference'))->assertOk()->assertJsonPath('application.units.0.body', null);
         $this->getJson('/api/franchise/applications/'.$created->json('application.reference'))->assertOk()->assertJsonPath('application.reason_label', config('special_permit.reasons.'.$operation));
         $this->actingAs(User::factory()->approved()->create())->getJson('/api/franchise/applications/'.$created->json('application.reference'))->assertNotFound();
     }
@@ -164,10 +168,10 @@ class SpecialPermitApplicationTest extends TestCase
         $draft = [
             'submission_key' => $payload['submission_key'], 'step' => 0, 'route_code' => 'G12', 'unit_count' => '1',
             'operation' => 'route_modification', 'confirmed_dropped_units' => [], 'uploads' => [],
-            'units' => [['id' => 1, 'mv' => '', 'body' => '', 'plate' => '', 'replacement' => ['mv' => '', 'body' => '', 'plate' => '']]],
+            'units' => [['id' => 1, 'mv' => '', 'body' => 'G12-001', 'plate' => '', 'replacement' => ['mv' => '', 'body' => '', 'plate' => '']]],
         ];
         $this->putJson('/api/franchise/drafts/special_permit', $draft)->assertOk();
-        $this->getJson('/api/franchise/drafts/special_permit')->assertOk()->assertJsonCount(0, 'draft.payload.files');
+        $this->getJson('/api/franchise/drafts/special_permit')->assertOk()->assertJsonCount(0, 'draft.payload.files')->assertJsonPath('draft.payload.units.0.body', null);
         $draft['step'] = 2;
         $this->putJson('/api/franchise/drafts/special_permit', $draft)->assertOk();
         $draft['step'] = 3;

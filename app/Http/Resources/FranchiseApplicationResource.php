@@ -46,7 +46,7 @@ class FranchiseApplicationResource extends JsonResource
             'authorized_units' => $this->authorized_units, 'unit_count' => $this->unit_count,
             'current_authorized_units' => $this->current_authorized_units,
             'review_notes' => $this->review_notes, 'created_at' => $this->created_at->toIso8601String(),
-            'units' => $this->units->map(fn ($unit): array => ['id' => 'UNIT-'.$unit->id, 'mv' => $unit->mv, 'body' => $unit->body, 'plate' => $unit->plate, 'replacement' => $unit->replacement, 'route' => $this->special_permit_route_code ?? $this->route_code, 'coop' => 'COOP-'.$this->user_id, 'application' => $this->reference])->all(),
+            'units' => $this->units->map(fn ($unit): array => ['id' => 'UNIT-'.$unit->id, 'mv' => $unit->mv, 'body' => $this->application_type === 'special_permit' ? null : $unit->body, 'plate' => $unit->plate, 'replacement' => $unit->replacement, 'route' => $this->special_permit_route_code ?? $this->route_code, 'coop' => 'COOP-'.$this->user_id, 'application' => $this->reference])->all(),
             'documents' => $this->documents->map(function (FranchiseDocument $doc): array {
                 $audit = $doc->auditTrail();
 
