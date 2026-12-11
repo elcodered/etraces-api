@@ -40,7 +40,7 @@ class FranchiseApplication extends Model
 
     public function units(): HasMany
     {
-        return $this->hasMany(FranchiseUnit::class);
+        return $this->hasMany(FranchiseUnit::class)->orderBy('id');
     }
 
     public function documents(): HasMany
